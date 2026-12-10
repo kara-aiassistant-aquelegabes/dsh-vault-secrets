@@ -18,12 +18,18 @@ import {
   resolveProgram,
 } from '../lib/allowlist.js'
 
-test('the built-in list resolves gh and node on this host', () => {
+test('the built-in list resolves the binaries this host actually has', () => {
   const list = buildAllowlist(undefined)
-  for (const expected of ['gh', 'node']) {
-    const found = list.report.find((entry) => entry.name === expected)
-    assert.equal(found?.installed, true, `${expected} should be installed`)
+  // The list names container paths; a runner without them must not fail the
+  // suite, it must say so. What is always true: every entry has a verdict.
+  assert.equal(list.report.length, DEFAULT_ALLOWLIST.length)
+  for (const entry of list.report) {
+    assert.equal(typeof entry.installed, 'boolean', `${entry.name} has no verdict`)
+    if (entry.installed) assert.equal(entry.reason, undefined)
+    else assert.match(entry.reason, /not installed|not executable|resolves/)
   }
+  assert.ok(list.report.some((entry) => entry.name === 'gh'))
+  assert.ok(list.report.some((entry) => entry.name === 'node'))
 })
 
 test('a program outside the list is refused with the way to add it', () => {
