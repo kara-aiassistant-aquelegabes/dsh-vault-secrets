@@ -61,7 +61,9 @@ async function composition(options = {}) {
             output: { schema: { type: 'string' }, render: (text) => [{ type: 'text', text }] },
             async execute(args) {
               seen.reveals.push(args)
-              if (options.revealFails === true) return JSON.stringify({ ok: false, error: 'vault locked' })
+              if (options.revealFails === true) {
+                return JSON.stringify({ ok: false, error: options.revealError ?? 'vault locked' })
+              }
               return JSON.stringify({
                 ok: true,
                 value: options.secret ?? SECRET,
@@ -214,7 +216,23 @@ test('a vault that refuses returns a readable reason, never a value', async () =
   try {
     const outcome = await call(ctx, 'secret_exec', { item: 'x', program: 'node', argv: ['-e', ''] })
     assert.equal(outcome.isError, true)
-    assert.match(outcome.error.message, /vault locked|did not return a value/)
+    // The vault's own message survives: it is the only text that says why.
+    assert.match(outcome.error.message, /vault locked/)
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
+})
+
+test('a missing item says the item was not found, not a parsing failure', async () => {
+  const { ctx, root } = await composition({
+    revealFails: true,
+    revealError: '名称没有精确命中唯一条目 (not_found)',
+  })
+  try {
+    const outcome = await call(ctx, 'secret_exec', { item: 'nao-existe-mesmo', program: 'node', argv: ['-e', ''] })
+    assert.equal(outcome.isError, true)
+    assert.match(outcome.error.message, /not_found/)
+    assert.doesNotMatch(outcome.error.message, /not JSON/)
   } finally {
     rmSync(root, { recursive: true, force: true })
   }
