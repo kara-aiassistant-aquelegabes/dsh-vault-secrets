@@ -1,6 +1,6 @@
 {
   "name": "@kara/dsh-vault-secrets",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Vault injection for DSH: one tool hands a Vaultwarden field to a child process through a closed environment, allowlisted executables and a redacting result, plus the vault-secrets skill and a gate that keeps bitwarden_reveal out of the model's reach.",
   "type": "module",
   "main": "lib/index.js",
@@ -10,15 +10,7 @@
     "./cordis.patch.yml": "./cordis.patch.yml"
   },
   "files": [
-    "lib/index.js",
-    "lib/config.js",
-    "lib/allowlist.js",
-    "lib/redactor.js",
-    "lib/exec.js",
-    "lib/gate.js",
-    "lib/provider.js",
-    "lib/vault-bridge.js",
-    "lib/tools/secret-exec.js",
+    "lib",
     "skill/SKILL.md",
     "cordis.patch.yml",
     "README.md",
