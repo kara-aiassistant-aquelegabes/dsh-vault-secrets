@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.1.4, 2026-12-10
+
+- Keep the vault's own refusal message. A missing item reported
+  `bitwarden_reveal returned something that is not JSON` because the plugin's
+  `ok: false` envelope was parsed and then its `error` text was discarded.
+  The message now carries the reason (`not_found`, `trashed`, `vault locked`).
+- Name the field when the read fails on a non-JSON body instead of reporting a
+  parsing failure in place of the cause.
+
 ## 0.1.3, 2026-12-10
 
 - `secret_exec` publishes its real output again. The render used one parameter,
