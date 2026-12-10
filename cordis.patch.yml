@@ -1,30 +1,10 @@
-// The bundle installs one row, gated on the vault plugin it depends on.
-//
-// `insert` is required: without it the loader answers `patch: entry
-// "vault-secrets" not found` and drops the block. `before` places the gate
-// ahead of every other tool listener so a `bitwarden_reveal` call can never be
-// allowed by a listener registered earlier in the chain.
+# The bundle installs one row. `insert` is required: without it the loader
+# answers `patch: entry "vault-secrets" not found` and drops the block.
+#
+# Settings are deliberately not carried here: they live on the Plugins page and
+# in the profile patch, so this file cannot resurrect a stale default. An empty
+# allowlist keeps the built-in list (gh, git, ssh, psql, node).
 - insert:
     - id: vault-secrets
       name: '@kara/dsh-vault-secrets'
-      config:
-        accessMode: auto
-        exec:
-          sandboxMode: danger-full-access
-          allowlist:
-            - name: gh
-              path: /root/.local/bin/gh
-              args: '{{secret}}'
-              docs: 'GH_TOKEN in the environment, gh reads it natively'
-            - name: git
-              path: /usr/bin/git
-              args: '{{secret}}'
-              docs: 'GIT_ASKPASS/HOME read from the closed env; see the skill for the credential-helper recipe'
-            - name: ssh
-              path: /usr/bin/ssh
-              args: '-i {{secret}} -o IdentitiesOnly=yes'
-              docs: 'private key written to a 0600 temp file that is removed after the call'
-            - name: psql
-              path: /usr/bin/psql
-              args: '{{secret}}'
-              docs: 'PGPASSWORD read from the closed env'
+      config: {}
