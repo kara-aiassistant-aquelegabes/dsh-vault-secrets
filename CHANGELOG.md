@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.1.1, 2026-12-10
+
+- Mount the bundle as a class plugin. A function plugin with `inject` beside it
+  never receives `ctx.tools`, and the loader answered `cannot get property
+  "tools" without inject`.
+- Registration moves into `ctx.effect`, and every settings read goes through
+  `Reflect.get`, so the guarded config object a composition hands over answers
+  like a plain one.
+- Ship the whole `lib/` directory in `files`, so a new module cannot be left
+  out of the published tarball.
+
 ## 0.1.0, 2026-12-10
 
 First release.

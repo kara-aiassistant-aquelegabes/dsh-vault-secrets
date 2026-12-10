@@ -14,7 +14,7 @@ import { boot } from '@deepseek-ai/dsh-app-boot'
 import { SystemPrompt, TOOL_ORDER_REST } from '@deepseek-ai/dsh-system-prompt'
 import { ToolRuntime } from '@deepseek-ai/dsh-tools'
 import { DEFAULT_ALLOWLIST } from '../lib/allowlist.js'
-import { apply as mountBundle } from '../lib/index.js'
+import MountedBundle from '../lib/index.js'
 import { WITHHELD } from '../lib/vault-bridge.js'
 
 const SECRET = 'tok_integration_9f8e7d6c5b4a3210'
@@ -35,7 +35,14 @@ async function composition(options = {}) {
   const configPath = join(root, 'cordis.yml')
   writeFileSync(configPath, '[]\n')
   const seen = { reveals: [], warnings: [] }
-  const settings = { allowlist: [NODE], revealAction: 'deny', ...(options.config ?? {}) }
+  // Plain values only: cordis wraps a plugin's config in a proxy that throws on
+  // a property it did not declare, and an allowlist leaf would trip it.
+  const settings = {
+    accessMode: 'auto',
+    allowlist: [{ name: NODE.name, path: NODE.path, delivery: NODE.delivery, envVar: NODE.envVar }],
+    revealAction: 'deny',
+    ...(options.config ?? {}),
+  }
 
   const ctx = await boot('secret-exec-test', configPath, [], async (host) => {
     await host.plugin(Prompt)
@@ -68,11 +75,10 @@ async function composition(options = {}) {
       },
     })
 
-    await host.plugin({
-      name: 'vault-secrets',
-      inject: ['tools'],
-      apply: (bundleCtx) => mountBundle(bundleCtx, settings),
-    })
+    // The bundle mounts as the class it ships, in the same composition that
+    // registers the gate and the withholding listener; cordis reads `inject`
+    // and `Config` off the class, as the loader does at startup.
+    await host.plugin(MountedBundle, settings)
   })
 
   return { ctx, root, seen, settings }
