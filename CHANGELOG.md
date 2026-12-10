@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.1.2, 2026-12-10
+
+- The skill entry carries a string `path`. It was a `URL` object, so the skill
+  registry refused it with `non-string path` and every turn failed.
+- The entry carries `rank` in `get()` as well as `list()`, the two fields the
+  registry validates.
+- A catalog test mounts the real skill registry and asserts the entry is
+  accepted, because a refused provider entry takes the whole turn down.
+
 ## 0.1.1, 2026-12-10
 
 - Mount the bundle as a class plugin. A function plugin with `inject` beside it
