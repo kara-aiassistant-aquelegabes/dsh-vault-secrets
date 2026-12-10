@@ -108,6 +108,24 @@ test('the bundle registers secret_exec and the vault-secrets skill', async () =>
   }
 })
 
+test('the model reads the output, not [object Object]', async () => {
+  const { ctx, root } = await composition()
+  try {
+    const outcome = await call(ctx, 'secret_exec', {
+      item: 'github-pat-kara',
+      program: 'node',
+      argv: ['-e', 'process.stdout.write("printed")'],
+    })
+    assert.equal(outcome.isError, false)
+    const text = (outcome.content ?? []).map((block) => block.text ?? '').join('')
+    assert.notEqual(text.trim(), '[object Object]', 'the render published the arguments object')
+    assert.match(text, /"exitCode": 0/, 'the model-facing content must carry the result JSON')
+    assert.match(text, /printed/)
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
+})
+
 test('a vault field reaches the child and the output is redacted', async () => {
   const { ctx, root } = await composition()
   try {
