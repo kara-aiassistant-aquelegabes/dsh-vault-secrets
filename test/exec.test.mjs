@@ -1,0 +1,82 @@
+/**
+ * Execution tests: a real child, no shell, the secret in its environment and
+ * the output redacted. Uses `node` from the allowlist so no fixture binary is
+ * invented.
+ */
+
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import { DEFAULT_ALLOWLIST } from '../lib/allowlist.js'
+import { runWithSecret } from '../lib/exec.js'
+
+const NODE = DEFAULT_ALLOWLIST.find((item) => item.name === 'node')
+
+/** Run node with an inline script, the way the tool runs a program. */
+function runNode(script, secret, extra = {}) {
+  return runWithSecret({
+    entry: NODE,
+    real: NODE.path,
+    argv: [NODE.path, '-e', script],
+    secret,
+    inheritedEnv: { PATH: '/usr/local/bin:/usr/bin:/bin' },
+    ...extra,
+  })
+}
+
+test('the secret reaches the child and comes back redacted', async () => {
+  const result = await runNode('process.stdout.write("token=" + process.env.SECRET_VALUE)', 'tok_live_9f8e7d6c5b4a3210')
+  assert.equal(result.exitCode, 0)
+  assert.equal(result.stdout, 'token=[REDACTED:SECRET]')
+  assert.equal(result.redactions, 1)
+  assert.equal(result.leaks, 0)
+})
+
+test('a value the child prints in base64 is redacted too', async () => {
+  const secret = 'tok_base64_case_abcdefghij'
+  const result = await runNode(
+    'process.stdout.write(Buffer.from(process.env.SECRET_VALUE).toString("base64"))',
+    secret,
+  )
+  assert.equal(result.stdout, '[REDACTED:SECRET]')
+})
+
+test('stderr is redacted', async () => {
+  const result = await runNode('console.error("auth " + process.env.SECRET_VALUE);process.exit(2)', 'tok_err_1234567890')
+  assert.equal(result.exitCode, 2)
+  assert.equal(result.stderr.trim(), 'auth [REDACTED:SECRET]')
+})
+
+test('the argv reaches the program as separate arguments, never a shell command', async () => {
+  const result = await runNode(
+    'process.stdout.write(JSON.stringify(process.argv.slice(1)))',
+    'unused-secret-value',
+    { argv: [NODE.path, '-e', 'process.stdout.write(JSON.stringify(process.argv.slice(1)))', '$(whoami)', ';', 'ls'] },
+  )
+  assert.equal(result.stdout, '["$(whoami)",";","ls"]')
+})
+
+test('a timeout kills the child and says so', async () => {
+  const result = await runNode('setTimeout(() => {}, 60000)', 'tok_timeout_abcdef', { timeoutMs: 1000 })
+  assert.equal(result.timedOut, true)
+  assert.notEqual(result.exitCode, 0)
+})
+
+test('the parent environment is not forwarded', async () => {
+  process.env.LEAKY_PARENT_VALUE = 'parent-only'
+  try {
+    const result = await runNode('process.stdout.write(String(process.env.LEAKY_PARENT_VALUE))', 'tok_env_closed_123', {
+      inheritedEnv: { ...process.env },
+    })
+    assert.equal(result.stdout, 'undefined')
+  } finally {
+    delete process.env.LEAKY_PARENT_VALUE
+  }
+})
+
+test('an abort signal ends the run', async () => {
+  const controller = new AbortController()
+  const pending = runNode('setTimeout(() => {}, 60000)', 'tok_abort_abcdef', { signal: controller.signal, timeoutMs: 30_000 })
+  setTimeout(() => controller.abort(), 200)
+  const result = await pending
+  assert.equal(result.timedOut, true)
+})
