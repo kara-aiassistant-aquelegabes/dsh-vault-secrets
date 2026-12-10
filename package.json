@@ -1,6 +1,6 @@
 {
   "name": "@kara/dsh-vault-secrets",
-  "version": "0.1.2",
+  "version": "0.1.3",
   "description": "Vault injection for DSH: one tool hands a Vaultwarden field to a child process through a closed environment, allowlisted executables and a redacting result, plus the vault-secrets skill and a gate that keeps bitwarden_reveal out of the model's reach.",
   "type": "module",
   "main": "lib/index.js",

@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.1.3, 2026-12-10
+
+- `secret_exec` publishes its real output again. The render used one parameter,
+  so the registry passed it the arguments object and the model read
+  `[object Object]` while the value was thrown away.
+- A test asserts the model-facing content, not only the value: the result JSON
+  has to reach `content`.
+
 ## 0.1.2, 2026-12-10
 
 - The skill entry carries a string `path`. It was a `URL` object, so the skill
