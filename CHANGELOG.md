@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.7, 2026-12-11
+
+- The README says to declare the allowlist explicitly in production. The
+  built-in entries are examples pinned to common Linux paths, and a host where
+  `gh` lives elsewhere refuses every call with `not installed in this container`
+  while `command -v gh` still finds it. The section shows the profile block.
+
 ## 0.1.6, 2026-12-11
 
 - Public release. The README now documents installation, the allowlist
