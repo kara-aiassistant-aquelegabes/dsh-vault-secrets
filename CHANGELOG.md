@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.1.6, 2026-12-11
+
+- Public release. The README now documents installation, the allowlist
+  configuration field by field, recipes per program and the limits, for anyone
+  installing it.
+- The built-in `gh` entry uses `/usr/bin/gh` instead of one machine's private
+  path, so the default list is not tied to a single host.
+- The maintainer contact moved out of `package.json`; the repository URLs stay,
+  because they are how the package is found.
+
 ## 0.1.5, 2026-12-10
 
 - `argv` reaches the program. A session delivered the argument as a JSON
