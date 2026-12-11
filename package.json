@@ -36,10 +36,7 @@
     "redaction"
   ],
   "license": "MIT",
-  "author": "Kara AI <aiassistantkara@gmail.com>",
-  "contributors": [
-    "Gabriel Santos <gabe.santos1@outlook.com> (https://github.com/aquelegabes)"
-  ],
+  "author": "Kara AI",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/kara-aiassistant-aquelegabes/dsh-vault-secrets.git"
