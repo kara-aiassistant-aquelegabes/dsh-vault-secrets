@@ -75,7 +75,7 @@ test('a relative path, a missing binary and a non-executable file are refused by
 
 test('a disabled entry stays visible and refuses the call', () => {
   const list = buildAllowlist([
-    { name: 'gh', path: '/root/.local/bin/gh', delivery: DELIVERY.env, envVar: 'GH_TOKEN', args: [], enabled: false },
+    { name: 'gh', path: '/usr/bin/gh', delivery: DELIVERY.env, envVar: 'GH_TOKEN', args: [], enabled: false },
   ])
   const verdict = resolveProgram(list, 'gh')
   assert.equal(verdict.ok, false)
