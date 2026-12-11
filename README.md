@@ -1,86 +1,204 @@
-# @kara/dsh-vault-secrets
+# dsh-vault-secrets
 
-Vault injection for the DSH agent loop. The model uses a credential from
-Vaultwarden without ever reading it: one tool hands the value to a child
-process, and what comes back is the program's output with the secret replaced.
+Give a DSH agent a credential without letting it read one. The agent asks for a
+vault field, this bundle hands the value to a child process, and what comes back
+is the program's output with every representation of the secret replaced. The
+value never reaches the conversation, never goes into argv, and never lands on
+disk.
 
-Three pieces:
+Works with any Bitwarden-compatible server through the `dsh-vaultwarden` plugin.
+
+## What you get
 
 | Piece | What it does |
 |---|---|
-| `secret_exec` | The only tool that reads a vault field. Runs an allowlisted program with the value in its closed environment, then redacts the output. |
-| `vault-secrets` skill | Teaches that contract: recipes per program, what to do on each failure, rotation signals. |
-| Reveal gate | Refuses a `bitwarden_reveal` the model calls outside `secret_exec`. |
+| `secret_exec` tool | The only thing that reads a vault field. Runs an allowlisted program with the secret in a closed environment and returns the output redacted. |
+| `vault-secrets` skill | Teaches the agent the contract: recipes per program, what each failure means, when to warn about rotation. |
+| Reveal gate | Refuses a `bitwarden_reveal` the agent calls on its own, so the value cannot be pasted into a chat. |
 
-## Why the gate exists
+## How it works
 
-`bitwarden_reveal` is not the problem. The problem is that its result is a
-`tool/result` event, so a model that calls it sees the value and writes it into
-the conversation, thousands of tokens deep. `secret_exec` dispatches that
-same reveal internally under a call id the gate recognises, withholds its
-model-facing content, and never returns the value.
+```
+agent -> secret_exec(item, field, program, argv)
+           |
+           +-> bitwarden_reveal   (internal call, model-facing content withheld)
+           +-> allowlist check    (absolute path, real binary, no shell)
+           +-> spawn(argv, env)   (shell: false, closed environment)
+           +-> redact stdout/stderr in every encoding
+           +-> JSON result: exitCode, stdout, stderr, redactions
+```
 
-## What is redacted, and what is not
+Three guarantees worth naming:
 
-Redacted: the program's stdout and stderr, in every representation the value
-takes (raw, base64, base64url, hex, URL-encoded, JSON-escaped, Unicode-escaped,
-spaced hex dump). A run that leaves a representation behind refuses its own
-output instead of handing it on.
+- **No shell, ever.** `argv` is an array that reaches `spawn` untouched, so a
+  value that looks like `$(...)` is data.
+- **A closed environment.** The child gets `HOME`, `PATH`, `LANG`, `LC_ALL`,
+  `TZ`, whatever the call explicitly names, and the secret. It never inherits
+  the DSH process environment, which holds provider keys and the vault's own
+  master password.
+- **Redaction that fails closed.** Raw, base64, base64url, hex, URL-encoded,
+  JSON-escaped, Unicode-escaped and spaced hunks are replaced. If a
+  representation survives, the call refuses its own output instead of handing it
+  over.
 
-Not redacted today: the nested reveal's execution-local `value` field, which the
-registry keeps next to the withheld content. No public tool API lets a tool set
-that field, so the bundle relies on the vault plugin's log sweep (its
-`sweepMode`) to erase it from the session files. Turn it on.
+## Requirements
 
-## Configuration
-
-On the Plugins page, `vault-secrets`:
-
-| Field | Default | Meaning |
-|---|---|---|
-| `accessMode` | `auto` | Vault write access. Reads work in all three. |
-| `sandboxMode` | `danger-full-access` | A session must be in this mode for `secret_exec` to run. A narrower mode loses the secret to argv or the temp file. |
-| `allowlist` | empty (built-in list) | The closed list of programs. An entry names the absolute path, the delivery (`env`, `file`, `stdin`), the variable, and an argv template. |
-| `revealGate` / `revealAction` | `true` / `deny` | What a direct reveal gets: `deny`, `ask`, `warn`. |
-| `rotation*` | on, 180 days | Vault-only rotation signals. |
-
-The built-in allowlist: `gh` (`/root/.local/bin/gh`), `git` (`/usr/bin/git`),
-`ssh` (`/usr/bin/ssh`), `psql` (`/usr/bin/psql`), `node` (`/usr/local/bin/node`).
-The last one exists for tests and for scripts the user writes. `ssh` and `psql`
-may not be installed; a call fails cleanly with "not usable" and nothing else
-happens.
-
-Adding a program is a settings change, not a code change: absolute path, a name,
-the delivery, the variable. A shell, `env`, `xargs`, `curl`, `wget`, `rclone` and
-the package managers are refused even when configured, because with a secret in
-the environment they turn injection into exfiltration.
+- DSH with the `@deepseek-ai/dsh-tools` registry (Node 22 or newer).
+- `dsh-vaultwarden` installed and connected to a vault, because the bundle
+  dispatches its `bitwarden_reveal` tool.
+- A session running the `danger-full-access` sandbox mode if you want to use
+  `secret_exec`. A narrower mode loses the secret to argv or a temp file, so the
+  tool refuses instead.
 
 ## Install
 
-```bash
-cd /root/.dsh/profiles/web
-pnpm add github:kara-aiassistant-aquelegabes/dsh-vault-secrets#v0.1.0
+1. Install the vault plugin and point it at your server:
+
+   ```bash
+   cd ~/.dsh/profiles/web
+   pnpm add dsh-vaultwarden
+   ```
+
+   Open the Plugins page, fill in `serverUrl`, `email` and the master password,
+   and confirm the vault unlocks.
+
+2. Add this bundle:
+
+   ```bash
+   cd ~/.dsh/profiles/web
+   pnpm add github:<your-github-user>/dsh-vault-secrets#v0.1.5
+   ```
+
+3. Declare it in the profile so the loader mounts it. In
+   `~/.dsh/profiles/web/package.json`:
+
+   ```json
+   {
+     "dsh": {
+       "profile": {
+         "bundles": ["...", "dsh-vaultwarden", "@kara/dsh-vault-secrets"]
+       }
+     }
+   }
+   ```
+
+4. Restart the DSH process. A bundle is loaded at startup; editing files under
+   `node_modules` while DSH runs changes nothing until the next restart.
+
+5. Check that it mounted:
+
+   ```bash
+   ps aux | grep "dsh web"
+   grep -c "coerceArgv" ~/.dsh/profiles/web/node_modules/@kara/dsh-vault-secrets/lib/tools/secret-exec.js
+   ```
+
+   The first line shows the process and its start time; the second answers `3`
+   when v0.1.5 is the installed copy.
+
+## Configure the allowlist
+
+The allowlist is the boundary between injection and exfiltration. With a secret
+in the environment, any program that speaks the network is an upload tool. So the
+list is closed and every entry names the exact binary.
+
+Open **Plugins → vault-secrets → allowlist**. Each entry has:
+
+| Field | Meaning |
+|---|---|
+| `name` | What the agent writes in `program`, for example `gh`. |
+| `path` | The absolute path the binary must resolve to. A symlink pointing elsewhere is refused. |
+| `delivery` | `env` (variable), `file` (0600 temp file, deleted after the call) or `stdin`. |
+| `envVar` | The variable name for `env` delivery, for example `GH_TOKEN`. |
+| `args` | argv template prepended to every call. `{{secret}}` becomes the temp file path for `file` delivery. |
+| `enabled` | Off keeps the entry visible and refuses the program. |
+
+Example entry for the GitHub CLI:
+
+```yaml
+- name: gh
+  path: /usr/local/bin/gh
+  delivery: env
+  envVar: GH_TOKEN
+  args: []
+  docs: gh reads GH_TOKEN from the environment
 ```
 
-Add `@kara/dsh-vault-secrets` to `dsh.profile.bundles` in `package.json`, then
-restart the DSH process. The bundle mounts one row (`cordis.patch.yml`) and
-needs `dsh-vaultwarden` for the `bitwarden_reveal` tool it dispatches.
+Leave the list empty to keep the built-in one (`gh`, `git`, `ssh`, `psql`,
+`node`). Fill it and it replaces the built-in list whole, so list every program
+you still want.
 
-## Limits, stated plainly
+Some paths are refused even when you add them by hand: `sh`, `bash`, `env`,
+`xargs`, `awk`, `sed`, `perl`, `python`, `nc`, `socat`, `curl`, `wget`, `rclone`
+and the package managers. A relative path, a missing binary, a non-executable
+file and a symlink whose real target differs from the configured path are refused
+too, each with a message that says why.
 
-- The value passes through the DSH process memory for one call. It never
-  reaches the model's context.
-- Any allowlisted program can read the secret it is given. That is what the
-  allowlist is for.
-- A reveal under `accessMode: ask` would need an approval channel the nested
-  dispatch does not have; the plugin leaves reveal outside that tier.
-- The skill forbids `bitwarden_reveal`; the gate is what enforces it.
-
-## Tests
+### Find the path on your machine
 
 ```bash
+command -v gh
+command -v git
+```
+
+Windows users: this bundle targets POSIX hosts. The allowlist model assumes
+absolute POSIX paths and a `spawn` without a shell.
+
+### Recipes
+
+| Goal | Call |
+|---|---|
+| GitHub API with a PAT | `program: "gh"`, `argv: ["api", "user"]`, `field: "password"` |
+| Clone a private repo | `program: "git"`, `argv: ["clone", "https://github.com/owner/repo"]` with `GH_TOKEN` in the environment |
+| Postgres | `program: "psql"`, `argv: ["-h", "host", "-U", "user", "-d", "db", "-c", "select 1"]` |
+| SSH with a key stored in the vault | `program: "ssh"`, `field: "field"`, `fieldName: "private key"`, `argv: ["user@host", "uptime"]` |
+
+## Other settings
+
+| Field | Default | Meaning |
+|---|---|---|
+| `accessMode` | `auto` | Vault write access, same meaning as the vault plugin. Reads work in all three. |
+| `sandboxMode` | `danger-full-access` | The session mode `secret_exec` requires. |
+| `revealGate` / `revealAction` | `true` / `deny` | What a direct reveal gets: `deny`, `ask` or `warn`. |
+| `rotation` / `rotationMaxAgeDays` | on / 180 | Rotation reminders from vault data only. No provider API is ever called. |
+| `skill` | `true` | Publish the bundled skill. |
+
+## What is redacted, and what is not
+
+Redacted: the program's stdout and stderr, in every representation listed above.
+
+Not redacted: the nested reveal's execution-local value, which the tool registry
+keeps next to the withheld content. No public tool API lets a plugin set that
+field, so the bundle relies on the vault plugin's log sweep (`sweepMode`) to
+erase it from session files. **Turn `sweepMode` on in the vault plugin.**
+
+## Limits
+
+- The value passes through the DSH process memory for one call. It never reaches
+  the agent's context, but it does exist in that process while the child runs.
+- Any allowlisted program can read the secret it is given. That is the point of
+  the allowlist, and the reason it is short.
+- Under `accessMode: ask`, a nested reveal has no approval channel to answer.
+  Use `auto` if you want injection in an `ask` deployment.
+- The skill forbids `bitwarden_reveal`; the gate is what enforces it. Neither
+  replaces a careful operator.
+
+## Develop
+
+```bash
+git clone https://github.com/<your-github-user>/dsh-vault-secrets
+cd dsh-vault-secrets
 npm test
 ```
 
-Runs on Node 22+, no vault and no network. The integration tests boot a real
-registry with a fake reveal and run a real child.
+`npm test` runs on Node 22+, with no vault and no network. The integration tests
+boot a real tool registry with a fake reveal and run a real child process. They
+assert what the agent reads (`result.content`), not only the raw value, because a
+tool that returns the right value and renders the wrong text looks exactly like
+success.
+
+Releases are tagged: `git tag -a vX.Y.Z`, pushed, and pinned in the profile as
+`github:<owner>/dsh-vault-secrets#vX.Y.Z`.
+
+## License
+
+MIT. See [LICENSE](LICENSE).
