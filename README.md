@@ -127,6 +127,38 @@ Leave the list empty to keep the built-in one (`gh`, `git`, `ssh`, `psql`,
 `node`). Fill it and it replaces the built-in list whole, so list every program
 you still want.
 
+**Declare the list explicitly in production.** The built-in entries are examples
+pinned to common Linux paths (`/usr/bin/gh`, `/usr/bin/git`, `/usr/local/bin/node`).
+A host where `gh` came from a local install, a package manager prefix or a shell
+profile will not match them, and the tool refuses with `"gh" is not usable: not
+installed in this container` even though `command -v gh` finds it. Check each
+path with `command -v` and write the whole list in the profile patch:
+
+```yaml
+- id: vault-secrets
+  name: "@kara/dsh-vault-secrets"
+  config:
+    allowlist:
+      - name: gh
+        path: /root/.local/bin/gh      # whatever `command -v gh` prints
+        delivery: env
+        envVar: GH_TOKEN
+        args: []
+      - name: git
+        path: /usr/bin/git
+        delivery: env
+        envVar: GIT_ASKPASS
+        args: []
+      - name: node
+        path: /usr/local/bin/node
+        delivery: env
+        envVar: SECRET_VALUE
+        args: []
+```
+
+List every program you want: writing the block replaces the built-in list
+whole.
+
 Some paths are refused even when you add them by hand: `sh`, `bash`, `env`,
 `xargs`, `awk`, `sed`, `perl`, `python`, `nc`, `socat`, `curl`, `wget`, `rclone`
 and the package managers. A relative path, a missing binary, a non-executable
