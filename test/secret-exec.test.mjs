@@ -128,6 +128,56 @@ test('the model reads the output, not [object Object]', async () => {
   }
 })
 
+test('the arguments reach the child, not just the process', async () => {
+  const { ctx, root } = await composition()
+  try {
+    const outcome = await call(ctx, 'secret_exec', {
+      item: 'github-pat-kara',
+      program: 'node',
+      argv: ['-e', 'process.stdout.write(process.argv.slice(1).join("|"))', 'api', 'user'],
+    })
+    assert.equal(outcome.isError, false)
+    const payload = JSON.parse(outcome.value)
+    // A child that runs with no arguments exits 0 and prints nothing, which
+    // looks exactly like success. Echo the arguments to prove they arrived.
+    assert.equal(payload.stdout, 'api|user')
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
+})
+
+test('an argv that arrives serialized as a JSON string still reaches the child', async () => {
+  const { ctx, root } = await composition()
+  try {
+    const outcome = await call(ctx, 'secret_exec', {
+      item: 'github-pat-kara',
+      program: 'node',
+      // Session 46fea80e delivered exactly this shape: a string holding a JSON array.
+      argv: JSON.stringify(['-e', 'process.stdout.write(process.argv.slice(1).join("|"))', 'api', 'user']),
+    })
+    assert.equal(outcome.isError, false)
+    const payload = JSON.parse(outcome.value)
+    assert.equal(payload.stdout, 'api|user')
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
+})
+
+test('an argv string that is not a JSON array is refused, never ignored', async () => {
+  const { ctx, root } = await composition()
+  try {
+    const outcome = await call(ctx, 'secret_exec', {
+      item: 'github-pat-kara',
+      program: 'node',
+      argv: 'api user',
+    })
+    assert.equal(outcome.isError, true)
+    assert.match(outcome.error.message, /argv arrived as text that is not valid JSON/)
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
+})
+
 test('a vault field reaches the child and the output is redacted', async () => {
   const { ctx, root } = await composition()
   try {

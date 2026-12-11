@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.1.5, 2026-12-10
+
+- `argv` reaches the program. A session delivered the argument as a JSON
+  string (`"argv":"[\"user\"]"`) and `secret_exec` ran the program with no
+  arguments at all; `gh` prints its help and exits 0, so the call looked like a
+  success. Both shapes are now accepted, and an unparsable string is refused
+  instead of silently ignored.
+- A test asserts that the arguments reach the child (it echoes them back),
+  which is the assertion that would have caught this four versions ago.
+
 ## 0.1.4, 2026-12-10
 
 - Keep the vault's own refusal message. A missing item reported
