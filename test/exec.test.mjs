@@ -5,7 +5,10 @@
  */
 
 import assert from 'node:assert/strict'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import test from 'node:test'
+import { fileURLToPath } from 'node:url'
 import { DEFAULT_ALLOWLIST } from '../lib/allowlist.js'
 import { runWithSecret } from '../lib/exec.js'
 
@@ -104,4 +107,34 @@ test('output under the cap is returned whole', async () => {
   const result = await runNode('process.stdout.write("ok\\nline2\\n")', 'tok_cap_small_1234567')
   assert.equal(result.stdout, 'ok\nline2\n')
   assert.equal(result.truncated, false)
+})
+
+test('a cwd that does not exist is named instead of the program', async () => {
+  const missing = join(tmpdir(), 'vault-secrets-cwd-absent-4f21')
+  await assert.rejects(
+    () => runNode('process.stdout.write("never")', 'tok_cwd_missing_1234', { cwd: missing }),
+    (error) => {
+      assert.equal(error.code, 'cwd-missing')
+      assert.equal(error.message, `the working directory does not exist: ${missing}`)
+      return true
+    },
+  )
+})
+
+test('a file used as cwd is refused by name', async () => {
+  const file = fileURLToPath(import.meta.url)
+  await assert.rejects(
+    () => runNode('process.stdout.write("never")', 'tok_cwd_file_1234567', { cwd: file }),
+    (error) => {
+      assert.equal(error.code, 'cwd-not-directory')
+      assert.equal(error.message, `the working directory is not a directory: ${file}`)
+      return true
+    },
+  )
+})
+
+test('an existing cwd is the one the child runs in', async () => {
+  const result = await runNode('process.stdout.write(process.cwd())', 'tok_cwd_present_1234', { cwd: tmpdir() })
+  assert.equal(result.exitCode, 0)
+  assert.equal(result.stdout, tmpdir())
 })

@@ -144,3 +144,31 @@ test('a refusal with no detail still says what to do', async () => {
   assert.equal(outcome.ok, false)
   assert.match(outcome.reason, /bitwarden_find/)
 })
+
+test('a refusal that arrives as plain text is translated too', async () => {
+  // Reproduced live on 0.2.2 (issue #11): the result is not JSON, the parse
+  // throws, and the pre-fix fallback printed the vault text unchanged.
+  const { ctx } = registry(() => ({
+    isError: false,
+    value: '名称没有精确命中唯一条目\n提示：先用 bitwarden_find 取 id',
+    content: [{ type: 'text', text: 'withheld' }],
+  }))
+  const outcome = await revealOnce({ ctx, exec: {}, source: { name: 'x', field: 'password' } })
+  assert.equal(outcome.ok, false)
+  assert.match(outcome.reason, /^the vault could not resolve this read:/)
+  assert.match(outcome.reason, /bitwarden_find/)
+  assert.ok(outcome.reason.includes('名称没有精确命中唯一条目'), 'the vault detail is kept as evidence')
+})
+
+test('a failed outcome in the vault language is translated as well', async () => {
+  // Third shape: the outcome is marked as an error, so the value is never parsed.
+  const { ctx } = registry(() => ({
+    isError: true,
+    error: { message: '名称没有精确命中唯一条目' },
+    content: [{ type: 'text', text: 'withheld' }],
+  }))
+  const outcome = await revealOnce({ ctx, exec: {}, source: { name: 'x', field: 'password' } })
+  assert.equal(outcome.ok, false)
+  assert.match(outcome.reason, /^the vault could not resolve this read:/)
+  assert.ok(outcome.reason.includes('名称没有精确命中唯一条目'), 'the vault detail is kept as evidence')
+})
