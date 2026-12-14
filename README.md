@@ -184,12 +184,38 @@ absolute POSIX paths and a `spawn` without a shell.
 | Postgres | `program: "psql"`, `argv: ["-h", "host", "-U", "user", "-d", "db", "-c", "select 1"]` |
 | SSH with a key stored in the vault | `program: "ssh"`, `field: "field"`, `fieldName: "private key"`, `argv: ["user@host", "uptime"]` |
 
+## Reads in a restricted session
+
+`secret_exec` requires `sandboxMode` because the program it runs could do anything. That
+is true of `gh pr merge` and false of `gh pr view`, so the check now happens after the
+command is known:
+
+- a session at `sandboxMode` runs anything;
+- a narrower session runs only a command classified as a read, and refuses everything else
+  with the reason it was refused;
+- `allowReads: false` restores the old rule, where the mode alone decides.
+
+A read never changes state, so allowing it does not weaken the session it runs in. The
+classifier is positive recognition, not a denylist: a command it does not recognise is a
+write. Adding a new `gh` subcommand upstream therefore fails closed until it is listed.
+
+| Program | Recognised as a read |
+|---|---|
+| `gh` | `pr view`, `pr list`, `pr diff`, `pr checks`, `issue view`, `issue list`, `run view`, `run list`, `release view`, `repo view`, `search`, `auth status`, `config get`, and `api` only with a GET and no body field |
+| `git` | `log`, `show`, `status`, `diff`, `rev-parse`, `cat-file`, `ls-remote`, `ls-files`, `blame`, `shortlog`, `rev-list`, `merge-base`, `describe`, plus `branch`, `tag`, `remote` and `config` in their listing or `--get` form |
+| `psql` | `--list`, or one `-c` whose statement starts with `select`, `show`, `explain`, `values`, `table` or `with`, has no second statement and no write keyword |
+| `ssh`, `node` | never. One is a remote shell, the other is arbitrary code |
+
+The result carries `readOnly: true` when a narrower session allowed it, so a caller can
+tell which mode it ran under.
+
 ## Other settings
 
 | Field | Default | Meaning |
 |---|---|---|
 | `accessMode` | `auto` | Vault write access, same meaning as the vault plugin. Reads work in all three. |
-| `sandboxMode` | `danger-full-access` | The session mode `secret_exec` requires. |
+| `sandboxMode` | `danger-full-access` | The session mode `secret_exec` requires for a command that is not a read. |
+| `allowReads` | `true` | In a narrower session, still run a command classified as a read. Off requires `sandboxMode` for every call. |
 | `revealGate` / `revealAction` | `true` / `deny` | What a direct reveal gets: `deny`, `ask` or `warn`. |
 | `rotation` / `rotationMaxAgeDays` | on / 180 | Rotation reminders from vault data only. No provider API is ever called. |
 | `skill` | `true` | Publish the bundled skill. |
