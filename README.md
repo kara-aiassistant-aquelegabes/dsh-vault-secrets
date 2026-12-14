@@ -242,6 +242,15 @@ erase it from session files. **Turn `sweepMode` on in the vault plugin.**
 - A failure inside the tool registry arrives as the batch layer's own wording,
   "Tool batch execution failed", with the real reason in `cause`. The tool
   unpacks that chain, so a refusal names what happened instead of the wrapper.
+- A `cwd` that is not an existing directory is refused before anything is
+  spawned and before the vault is read, as
+  `the working directory does not exist: <path>`. A failed `chdir` reaches
+  `spawn` as `ENOENT` naming the program, which reads as a missing binary, so
+  the directory is checked first and `ENOENT` stays for a program that is really
+  absent.
+- A vault refusal is one English sentence that quotes the vault's own text and
+  names the next step, whichever shape it arrives in: a failed outcome, a value
+  that is not JSON, or a JSON body with `ok: false`.
 
 ## Develop
 

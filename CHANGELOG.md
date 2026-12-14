@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.2.3, 2026-12-14
+
+Two defects found by exercising 0.2.2 in a read-only session.
+
+- **A missing `cwd` was reported as a missing program.** When the working
+  directory does not exist, `spawn` answers `ENOENT` naming the command, and the
+  tool wrapped that as `the program could not run`, so a typo in `cwd` sent the
+  reader hunting for a binary that was present. The directory is checked before
+  anything is spawned, and before the vault is read so a bad path costs no
+  reveal; it is refused as `the working directory does not exist: <path>` and
+  `ENOENT` is kept for a program that is really absent.
+- **A vault refusal is translated in every shape.** 0.2.2 prefixed only the JSON
+  `ok: false` body. A value that is not JSON, and a failed outcome carrying
+  `error.message`, still printed the vault's own language, so the issue it was
+  meant to close stayed reproducible. All three shapes now go through one
+  helper that keeps the vault text quoted and names the next step.
+
 ## 0.2.2, 2026-12-14
 
 Four findings from a read-only audit, two of them ways to write in a session
