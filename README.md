@@ -3,8 +3,9 @@
 Give a DSH agent a credential without letting it read one. The agent asks for a
 vault field, this bundle hands the value to a child process, and what comes back
 is the program's output with every representation of the secret replaced. The
-value never reaches the conversation, never goes into argv, and never lands on
-disk.
+value never reaches the conversation and never goes into argv; it does not land
+on disk unredacted either, including when the output is written to a file you
+name.
 
 Works with any Bitwarden-compatible server through the `dsh-vaultwarden` plugin.
 
@@ -12,7 +13,7 @@ Works with any Bitwarden-compatible server through the `dsh-vaultwarden` plugin.
 
 | Piece | What it does |
 |---|---|
-| `secret_exec` tool | The only thing that reads a vault field. Runs an allowlisted program with the secret in a closed environment and returns the output redacted. |
+| `secret_exec` tool | The only thing that reads a vault field. Runs an allowlisted program with the secret in a closed environment and returns the output redacted. Can hand the program files you name, send the output to a file, and create a missing working directory. |
 | `vault-secrets` skill | Teaches the agent the contract: recipes per program, what each failure means, when to warn about rotation. |
 | Reveal gate | Refuses a `bitwarden_reveal` the agent calls on its own, so the value cannot be pasted into a chat. |
 
@@ -23,9 +24,10 @@ agent -> secret_exec(item, field, program, argv)
            |
            +-> bitwarden_reveal   (internal call, model-facing content withheld)
            +-> allowlist check    (absolute path, real binary, no shell)
+           +-> file checks        (paths validated before the vault is read)
            +-> spawn(argv, env)   (shell: false, closed environment)
            +-> redact stdout/stderr in every encoding
-           +-> JSON result: exitCode, stdout, stderr, redactions
+           +-> JSON result: exitCode, stdout, stderr, redactions, files, outFile
 ```
 
 Three guarantees worth naming:
@@ -66,7 +68,7 @@ Three guarantees worth naming:
 
    ```bash
    cd ~/.dsh/profiles/web
-   pnpm add github:<your-github-user>/dsh-vault-secrets#v0.1.5
+   pnpm add github:<your-github-user>/dsh-vault-secrets#v0.3.0
    ```
 
 3. Declare it in the profile so the loader mounts it. In
@@ -93,7 +95,7 @@ Three guarantees worth naming:
    ```
 
    The first line shows the process and its start time; the second answers `3`
-   when v0.1.5 is the installed copy.
+   when v0.3.0 is the installed copy.
 
 ## Configure the allowlist
 
@@ -183,6 +185,77 @@ absolute POSIX paths and a `spawn` without a shell.
 | Clone a private repo | `program: "git"`, `argv: ["clone", "https://github.com/owner/repo"]` with `GH_TOKEN` in the environment |
 | Postgres | `program: "psql"`, `argv: ["-h", "host", "-U", "user", "-d", "db", "-c", "select 1"]` |
 | SSH with a key stored in the vault | `program: "ssh"`, `field: "field"`, `fieldName: "private key"`, `argv: ["user@host", "uptime"]` |
+| Send the output to a file | add `outFile: "/tmp/kara/who.txt"` to any call |
+| Body from a file | `argv: ["issue", "comment", "22", "--body-file", "{{file:body}}"]`, `files: {"body": "/tmp/kara/comment.md"}` |
+| Fresh working directory | `cwd: "/tmp/kara/clone"`, `createCwd: true` |
+
+## Files and a working directory
+
+Three doors, and every one of them is a write for the mode gate: a session below
+`sandboxMode` refuses them before the command is classified.
+
+### `outFile`: the output goes to a file
+
+```json
+{
+  "item": "github-pat-kara", "program": "gh",
+  "argv": ["api", "user", "--jq", ".login"],
+  "outFile": "/tmp/kara/who.txt"
+}
+```
+
+The stdout is redacted exactly as it would be in the conversation, then written to
+an absolute path, created 0600 and never through a symlink. The answer carries
+`outFile: {path, bytes, sha256}`, `stdout: null` and a 2048-character `stdoutHead`;
+`stderr` still comes back whole. A leftover representation of the value refuses the
+call and nothing is written. Binary output is refused too: the redactor works on
+text, and writing raw bytes would bypass it.
+
+### `files`: a file behind a flag
+
+```json
+{
+  "item": "github-pat-kara", "program": "gh",
+  "argv": ["issue", "comment", "22", "--body-file", "{{file:body}}"],
+  "files": { "body": "/tmp/kara/comment.md" }
+}
+```
+
+`{{file:body}}` becomes the absolute path and the program reads the file. With
+`{"path": "...", "mode": "content"}` the content becomes one argument instead, which
+is how a command without a file flag receives a body, a patch or a statement.
+Placeholders work embedded (`"--pathspec-from-file={{file:p}}"`), and several files go
+in one call, one flag each.
+
+Refused before the vault is read: a placeholder nobody declared, a file nothing uses,
+a relative path, a missing file, a NUL byte, invalid UTF-8, and a content file over
+100000 bytes. Content that carries a representation of the value is refused before the
+program runs, because it would put the value in argv.
+
+### `files` from a JSON file
+
+`files` also takes the absolute path of a JSON file that holds the map:
+
+```json
+{ "body": "/tmp/kara/comment.md", "sql": { "path": "/tmp/kara/q.sql", "mode": "content" } }
+```
+
+The tool reads it (64 KiB ceiling), and the answer reports `filesSource`. A string that
+starts with `{` or `[` is the map itself, not a path.
+
+### `createCwd`: a working directory that does not exist yet
+
+```json
+{
+  "item": "github-pat-kara", "program": "git",
+  "argv": ["clone", "--depth", "1", "https://github.com/o/r", "."],
+  "cwd": "/tmp/kara/clone", "createCwd": true
+}
+```
+
+The directory and its parents are created 0700, after the mode gate and before the
+vault is read. An existing directory is left alone, and the answer says
+`cwdCreated: true` only when it was created.
 
 ## Reads in a restricted session
 
@@ -193,6 +266,8 @@ command is known:
 - a session at `sandboxMode` runs anything;
 - a narrower session runs only a command classified as a read, and refuses everything else
   with the reason it was refused;
+- `outFile` and `createCwd` are filesystem writes, so a narrower session refuses them
+  before the classifier is asked, whatever the command does;
 - `allowReads: false` restores the old rule, where the mode alone decides.
 
 A read never changes state, so allowing it does not weaken the session it runs in. The
@@ -216,6 +291,8 @@ tell which mode it ran under.
 | `accessMode` | `auto` | Vault write access, same meaning as the vault plugin. Reads work in all three. |
 | `sandboxMode` | `danger-full-access` | The session mode `secret_exec` requires for a command that is not a read. |
 | `allowReads` | `true` | In a narrower session, still run a command classified as a read. Off requires `sandboxMode` for every call. |
+| `maxOutputBytes` | `524288` | Cap on captured stdout and stderr, each, before truncation. |
+| `maxFileBytes` | `4194304` | Cap on captured stdout when `outFile` is set: the file is not read back into the context. |
 | `revealGate` / `revealAction` | `true` / `deny` | What a direct reveal gets: `deny`, `ask` or `warn`. |
 | `rotation` / `rotationMaxAgeDays` | on / 180 | Rotation reminders from vault data only. No provider API is ever called. |
 | `skill` | `true` | Publish the bundled skill. |
@@ -251,6 +328,13 @@ erase it from session files. **Turn `sweepMode` on in the vault plugin.**
 - A vault refusal is one English sentence that quotes the vault's own text and
   names the next step, whichever shape it arrives in: a failed outcome, a value
   that is not JSON, or a JSON body with `ok: false`.
+- `outFile` writes text only. Binary output is refused instead of being written
+  raw, because the redactor works on text and raw bytes would bypass it.
+- A file in `mode: "content"` becomes an argument, so it is visible in the process
+  table for as long as the program runs. `mode: "path"` is the default for exactly
+  that reason.
+- The JSON map that `files` may point at is read once, capped at 64 KiB, and cannot
+  point at another JSON map.
 
 ## Develop
 

@@ -43,9 +43,26 @@ value, never the value itself.
 | Connect to Postgres | `program: "psql"`, `argv: ["-h", "host", "-U", "user", "-d", "db", "-c", "select 1"]`, `field: "password"` |
 | SSH with a key stored in the vault | `program: "ssh"`, `field: "field"`, `fieldName: "private key"`, `argv: ["user@host", "uptime"]` (the key becomes a 0600 temp file that is deleted after the call) |
 | Local script | `program: "node"`, `argv: ["script.mjs"]`, read `SECRET_VALUE` inside the script |
+| Send the output to a file | add `outFile: "/tmp/out.txt"`; the answer carries `outFile` (path, bytes, sha256) and `stdoutHead` instead of `stdout` |
+| Body from a file | `argv: ["issue", "comment", "22", "--body-file", "{{file:body}}"]` with `files: {"body": "/tmp/body.md"}` |
+| Map in a JSON file | `files: "/tmp/files.json"`, reported back as `filesSource` |
+| Fresh working directory | `cwd: "/tmp/clone"`, `createCwd: true` |
 
 `env` adds variables the program needs (a region, an endpoint); the secret is
 added by the tool, never by the caller.
+
+## Files and a working directory
+
+`outFile` sends the redacted stdout to an absolute path and returns `outFile`
+(path, bytes, sha256), a 2048-character `stdoutHead` and `stdout: null`. `files`
+maps a name to a file, referenced from argv as `{{file:<name>}}`: a plain string
+hands the program the path, `{"path": ..., "mode": "content"}` puts the content in
+the argument, and the map itself may be the absolute path of a JSON file.
+`createCwd` creates a missing `cwd`, recursively and 0700.
+
+All three are writes: a session below `sandboxMode` refuses them. A content file
+that carries a representation of the value is refused before the program runs.
+`outFile` writes text only, and the refusal for binary output is not a bug.
 
 ## How the value travels
 
@@ -71,6 +88,10 @@ encoding.
 | `not in the allowlist` | Tell the user the program, and that adding it is a settings change on the Plugins page (vault-secrets → exec.allowlist), with an absolute path. |
 | `not usable: not installed` | The binary does not exist in this container. Say so; do not install anything. |
 | `secret_exec needs a danger-full-access session` | Say the session is too confined for a credential, and offer the panel or a wider preset. |
+| a `files` refusal (missing file, unused name, unknown placeholder) | Fix the map or the argv; nothing ran and the vault was not read. Never work around it by pasting the content into argv. |
+| `outFile may not be a symlink`, `the directory for outFile does not exist` | Name a plain file in an existing directory. The tool never creates directories for `outFile`. |
+| `the program output is not UTF-8 text` | `outFile` writes text only. Drop `outFile` or use another tool for binary output. |
+| `createCwd needs` or `the working directory could not be created` | Pass an absolute `cwd`; say why it could not be created and stop. |
 | `timedOut` | The program hung; report the command and the timeout, do not raise the limit without being asked. |
 | Vault is locked or `readonly` | Injection still works in readonly (it is a read). A write, such as creating an item, needs `ask` or `auto`. |
 
