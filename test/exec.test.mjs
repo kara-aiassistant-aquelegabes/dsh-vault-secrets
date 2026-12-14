@@ -5,12 +5,13 @@
  */
 
 import assert from 'node:assert/strict'
+import { mkdtempSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test from 'node:test'
 import { fileURLToPath } from 'node:url'
 import { DEFAULT_ALLOWLIST } from '../lib/allowlist.js'
-import { runWithSecret } from '../lib/exec.js'
+import { ensureCwd, runWithSecret } from '../lib/exec.js'
 
 const NODE = DEFAULT_ALLOWLIST.find((item) => item.name === 'node')
 
@@ -137,4 +138,52 @@ test('an existing cwd is the one the child runs in', async () => {
   const result = await runNode('process.stdout.write(process.cwd())', 'tok_cwd_present_1234', { cwd: tmpdir() })
   assert.equal(result.exitCode, 0)
   assert.equal(result.stdout, tmpdir())
+})
+
+test('a caller can move the capture ceiling', async () => {
+  const result = await runNode('process.stdout.write("x".repeat(50))', 'tok_cap_custom_123456', { maxBytes: 10 })
+  assert.equal(result.truncated, true)
+  assert.equal(Buffer.byteLength(result.stdout), 10)
+})
+
+test('the capture reports whether the output was valid UTF-8 text', async () => {
+  const text = await runNode('process.stdout.write("plain text")', 'tok_utf8_text_123456')
+  assert.equal(text.utf8, true)
+  const binary = await runNode('process.stdout.write(Buffer.from([0xff,0xfe,0x41]))', 'tok_utf8_binary_1234')
+  assert.equal(binary.utf8, false)
+})
+
+test('ensureCwd creates a missing directory, recursively and 0700', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'vault-cwd-created-'))
+  try {
+    const cwd = join(dir, 'deep', 'nested')
+    assert.deepEqual(ensureCwd(cwd, { create: true }), { created: true })
+    assert.equal(statSync(cwd).mode & 0o777, 0o700)
+    assert.deepEqual(ensureCwd(cwd, { create: true }), { created: false })
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('ensureCwd refuses a missing directory without create, and a file either way', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'vault-cwd-refused-'))
+  try {
+    const missing = join(dir, 'absent')
+    assert.throws(
+      () => ensureCwd(missing),
+      (error) => error.code === 'cwd-missing',
+    )
+    const asFile = join(dir, 'file')
+    writeFileSync(asFile, 'x')
+    assert.throws(
+      () => ensureCwd(asFile, { create: true }),
+      (error) => error.code === 'cwd-not-directory',
+    )
+    assert.throws(
+      () => ensureCwd(join(asFile, 'child'), { create: true }),
+      (error) => error.code === 'cwd-create-failed',
+    )
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
 })
