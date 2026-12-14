@@ -8,6 +8,8 @@
 
 import assert from 'node:assert/strict'
 import { realpathSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import test from 'node:test'
 import { defineSecretExec } from '../lib/tools/secret-exec.js'
 
@@ -88,4 +90,15 @@ test('a program with no read grammar is refused whatever the arguments', async (
 test('an unrecognised gh subcommand is refused rather than guessed', async () => {
   const result = await refusal(build({ mode: 'read-only' }), { program: 'gh', argv: ['codespace', 'ssh'] })
   assert.equal(result.code, 'sandbox')
+})
+
+test('a cwd that does not exist is refused before the vault is read', async () => {
+  const missing = join(tmpdir(), 'vault-secrets-cwd-gate-9ab3')
+  const result = await refusal(build({ mode: 'danger-full-access' }), {
+    program: 'gh',
+    argv: ['api', 'user'],
+    cwd: missing,
+  })
+  assert.equal(result.code, 'cwd', `expected a cwd refusal, got ${result.code}: ${result.message}`)
+  assert.equal(result.message, `the working directory does not exist: ${missing}`)
 })
