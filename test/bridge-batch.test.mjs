@@ -118,3 +118,29 @@ test('a batch that settles nothing readable is reported, not guessed', async () 
   assert.equal(outcome.ok, false)
   assert.match(outcome.reason, /settled without/)
 })
+
+test('a vault refusal is an English sentence that keeps the vault detail quoted', async () => {
+  // The vault plugin answers in its own language. Returning that untouched left
+  // the only refusal in this plugin that names no next step in a readable one.
+  const { ctx } = registry(() => ({
+    isError: false,
+    value: JSON.stringify({ ok: false, error: '名称没有精确命中唯一条目', hint: '先用 bitwarden_find 取 id' }),
+    content: [{ type: 'text', text: 'withheld' }],
+  }))
+  const outcome = await revealOnce({ ctx, exec: {}, source: { name: 'x', field: 'password' } })
+  assert.equal(outcome.ok, false)
+  assert.match(outcome.reason, /^the vault could not resolve this read:/)
+  assert.match(outcome.reason, /bitwarden_find/)
+  assert.ok(outcome.reason.includes('名称没有精确命中唯一条目'), 'the vault detail is kept as evidence')
+})
+
+test('a refusal with no detail still says what to do', async () => {
+  const { ctx } = registry(() => ({
+    isError: false,
+    value: JSON.stringify({ ok: false }),
+    content: [{ type: 'text', text: 'withheld' }],
+  }))
+  const outcome = await revealOnce({ ctx, exec: {}, source: { name: 'x', field: 'password' } })
+  assert.equal(outcome.ok, false)
+  assert.match(outcome.reason, /bitwarden_find/)
+})
