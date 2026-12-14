@@ -102,3 +102,27 @@ test('a cwd that does not exist is refused before the vault is read', async () =
   assert.equal(result.code, 'cwd', `expected a cwd refusal, got ${result.code}: ${result.message}`)
   assert.equal(result.message, `the working directory does not exist: ${missing}`)
 })
+
+test('an outFile is a write, even for a read command', async () => {
+  const out = join(tmpdir(), 'vault-secrets-gate-out-file-7c01.txt')
+  const result = await refusal(build({ mode: 'read-only' }), {
+    program: 'gh',
+    argv: ['pr', 'view', '17'],
+    outFile: out,
+  })
+  assert.equal(result.code, 'sandbox', `expected a sandbox refusal, got ${result.code}: ${result.message}`)
+  assert.match(result.message, /writes to the filesystem/)
+  assert.match(result.message, /outFile/)
+})
+
+test('createCwd is a write, even for a read command', async () => {
+  const cwd = join(tmpdir(), 'vault-secrets-gate-create-cwd-91de')
+  const result = await refusal(build({ mode: 'workspace-write' }), {
+    program: 'gh',
+    argv: ['pr', 'view', '17'],
+    cwd,
+    createCwd: true,
+  })
+  assert.equal(result.code, 'sandbox', `expected a sandbox refusal, got ${result.code}: ${result.message}`)
+  assert.match(result.message, /createCwd creates a directory/)
+})
