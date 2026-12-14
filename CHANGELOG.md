@@ -1,5 +1,28 @@
 # Changelog
 
+## 0.2.2, 2026-12-14
+
+Four findings from a read-only audit, two of them ways to write in a session
+restricted to stop exactly that.
+
+- **`gh api` no longer treats a glued short flag as nothing.** cobra accepts
+  `-XPOST` and `-fkey=value`, while the classifier matched only `-X` and `-X=`.
+  `gh api /user -XPOST` reached the POST handler with the injected token and was
+  reported as a read; `gh api graphql -fquery=query{...}` sent a body and came
+  back with data. A flag the api grammar does not know is now a write too, so the
+  next unknown one fails closed.
+- **`git --output` is a write.** `git log --output=<path>` and
+  `git diff --output=<path>` create a file, and the child does not run under the
+  DSH sandbox.
+- **The output cap is a byte budget again.** The room was measured in bytes and
+  spent in characters, so three-byte text overshot a 524288 cap by 7.7%, and
+  decoding each chunk alone split multibyte sequences into `U+FFFD`. Bytes are
+  accumulated raw, cut on the budget, and decoded once, dropping only an
+  incomplete trailing sequence.
+- **A vault refusal is an English sentence.** The vault answers in its own
+  language and the message went through untouched; it is now an English refusal
+  that keeps the vault detail quoted and names the next step.
+
 ## 0.2.1, 2026-12-14
 
 - **The tool works again on DSH 0.3.0-rc.1.** `ctx.tools.execute` became a batch:

@@ -80,3 +80,28 @@ test('an abort signal ends the run', async () => {
   const result = await pending
   assert.equal(result.timedOut, true)
 })
+
+test('the cap is honoured in bytes, not characters', async () => {
+  // 400k three-byte characters is 1.2 MB: over the cap by a wide margin, and the
+  // shape that used to overshoot by 7.7% because the cut counted characters.
+  const result = await runNode('process.stdout.write("中".repeat(400000))', 'tok_cap_multibyte_123')
+  const bytes = Buffer.byteLength(result.stdout)
+  assert.equal(result.truncated, true)
+  assert.ok(bytes <= 524288, `the cap is 524288 bytes, got ${bytes}`)
+})
+
+test('a four-byte character does not break the cap either', async () => {
+  const result = await runNode('process.stdout.write("😀".repeat(200000))', 'tok_cap_emoji_123456')
+  assert.ok(Buffer.byteLength(result.stdout) <= 524288, 'the cap holds for astral characters')
+})
+
+test('a cut inside a character does not invent a replacement character', async () => {
+  const result = await runNode('process.stdout.write("中".repeat(400000))', 'tok_cap_clean_1234567')
+  assert.equal((result.stdout.match(/\uFFFD/g) ?? []).length, 0, 'no half-decoded sequence')
+})
+
+test('output under the cap is returned whole', async () => {
+  const result = await runNode('process.stdout.write("ok\\nline2\\n")', 'tok_cap_small_1234567')
+  assert.equal(result.stdout, 'ok\nline2\n')
+  assert.equal(result.truncated, false)
+})

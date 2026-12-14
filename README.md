@@ -201,7 +201,7 @@ write. Adding a new `gh` subcommand upstream therefore fails closed until it is 
 
 | Program | Recognised as a read |
 |---|---|
-| `gh` | `pr view`, `pr list`, `pr diff`, `pr checks`, `issue view`, `issue list`, `run view`, `run list`, `release view`, `repo view`, `search`, `auth status`, `config get`, and `api` only with a GET and no body field |
+| `gh` | `pr view`, `pr list`, `pr diff`, `pr checks`, `issue view`, `issue list`, `run view`, `run list`, `release view`, `repo view`, `search`, `auth status`, `config get`, and `api` only with a GET, no body field, and no flag outside the ones known to leave the body empty |
 | `git` | `log`, `show`, `status`, `diff`, `rev-parse`, `cat-file`, `ls-remote`, `ls-files`, `blame`, `shortlog`, `rev-list`, `merge-base`, `describe`, plus `branch`, `tag`, `remote` and `config` in their listing or `--get` form |
 | `psql` | `--list`, or one `-c` whose statement starts with `select`, `show`, `explain`, `values`, `table` or `with`, has no second statement and no write keyword |
 | `ssh`, `node` | never. One is a remote shell, the other is arbitrary code |
