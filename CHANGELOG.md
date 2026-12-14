@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.2.0, 2026-12-14
+
+- **A failure names its cause.** Every failed call used to return the harness text
+  "Tool batch execution failed" and nothing else, because the registry's error
+  keeps the real reason in `cause` and two call sites dropped it. The tool now
+  unpacks the chain, so a refusal says what happened.
+- **A read runs in a restricted session.** The sandbox mode used to be required
+  for every call, so a `read-only` or `workspace-write` session could not use a
+  credential at all. The mode is now checked once the command is known: a command
+  classified as a read runs, everything else still needs the configured
+  `sandboxMode`. The classifier is positive recognition, so an unrecognised
+  command, a new upstream subcommand or a program with no grammar (`ssh`, `node`)
+  is a write and fails closed.
+- **New `allowReads`** (default `true`) turns the narrowing off and restores the
+  previous rule. The result carries `readOnly: true` when a narrower session
+  allowed the call.
+- The README lists which subcommand of each program counts as a read.
+
 ## 0.1.7, 2026-12-11
 
 - The README says to declare the allowlist explicitly in production. The
