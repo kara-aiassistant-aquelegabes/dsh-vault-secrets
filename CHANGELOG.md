@@ -1,5 +1,33 @@
 # Changelog
 
+## 0.3.0, 2026-12-14
+
+Three filesystem doors, and every one of them is a write for the mode gate.
+
+- **`outFile` sends the program's stdout to a path.** The output is redacted
+  exactly as it would be in the conversation, then written to an absolute path,
+  created 0600 and never through a symlink. The answer carries
+  `outFile: {path, bytes, sha256}`, a bounded `stdoutHead` and `stdout: null`
+  instead of the whole payload. A leftover representation of the value refuses the
+  call and nothing is written; binary output is refused too, because the redactor
+  works on text.
+- **`files` hands the program files, by path or by content.** The map is keyed by
+  name and referenced from argv as `{{file:<name>}}`, alone or embedded. A plain
+  string hands the program the path; `{path, mode: "content"}` puts the content in
+  one argument, for a command with no file flag. A placeholder nobody declared, a
+  declared file nothing uses, a relative path, a NUL byte and invalid UTF-8 are
+  refused before the vault is read, and content that carries a representation of
+  the value is refused before the program runs.
+- **`files` may be a JSON file.** The absolute path of a JSON file is read as the
+  map, capped at 64 KiB and reported back as `filesSource`, so a long list of files
+  never has to be pasted into an argument.
+- **`createCwd` creates a missing working directory.** Recursively, 0700, after the
+  gate and before the vault is read; an existing directory is left alone and
+  `cwdCreated: true` says which case happened.
+- **`maxOutputBytes` is honoured for the first time**, and `maxFileBytes` caps the
+  capture when `outFile` is set, since that payload is not read back into the
+  context.
+
 ## 0.2.3, 2026-12-14
 
 Two defects found by exercising 0.2.2 in a read-only session.
