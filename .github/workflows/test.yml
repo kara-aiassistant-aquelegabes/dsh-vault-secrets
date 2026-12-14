@@ -25,7 +25,7 @@ jobs:
             @deepseek-ai/dsh-app-boot @deepseek-ai/dsh-system-prompt \
             @deepseek-ai/dsh-tools @deepseek-ai/schemastery @deepseek-ai/cordis
       - name: Unit tests
-        run: node --test test/redactor.test.mjs test/allowlist.test.mjs test/gate.test.mjs test/exec.test.mjs test/errors.test.mjs test/classify.test.mjs test/mode-gate.test.mjs
+        run: node --test test/redactor.test.mjs test/allowlist.test.mjs test/gate.test.mjs test/exec.test.mjs test/errors.test.mjs test/classify.test.mjs test/mode-gate.test.mjs test/bridge-batch.test.mjs
       - name: Integration tests against the installed DSH tree
         continue-on-error: true
         run: node --test test/secret-exec.test.mjs
