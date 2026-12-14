@@ -213,6 +213,9 @@ erase it from session files. **Turn `sweepMode` on in the vault plugin.**
   Use `auto` if you want injection in an `ask` deployment.
 - The skill forbids `bitwarden_reveal`; the gate is what enforces it. Neither
   replaces a careful operator.
+- A failure inside the tool registry arrives as the batch layer's own wording,
+  "Tool batch execution failed", with the real reason in `cause`. The tool
+  unpacks that chain, so a refusal names what happened instead of the wrapper.
 
 ## Develop
 
