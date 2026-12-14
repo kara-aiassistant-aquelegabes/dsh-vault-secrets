@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.2.1, 2026-12-14
+
+- **The tool works again on DSH 0.3.0-rc.1.** `ctx.tools.execute` became a batch:
+  it now takes a `calls` array and answers with one result per call. The plugin
+  still used the single-call shape, so every reveal died inside the registry with
+  "Cannot read properties of undefined (reading 'map')". 0.2.0 is what made that
+  message readable instead of opaque.
+- **The reveal gate marks internal calls with a set of minted ids** instead of the
+  caller's parent token, which a batch no longer carries. Only this process writes
+  to the set, so a reveal the model asks for cannot be inside it whatever id it
+  guesses.
+
 ## 0.2.0, 2026-12-14
 
 - **A failure names its cause.** Every failed call used to return the harness text
