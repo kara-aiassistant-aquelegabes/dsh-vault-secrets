@@ -33,13 +33,10 @@ maintainers.
 ## Commits
 
 - English, imperative subject, at most 72 characters; the body says why.
-- Every commit carries this trailer:
-
-  ```
-  Co-authored-by: Gabriel Santos <34673909+aquelegabes@users.noreply.github.com>
-  ```
-
 - Do not rewrite published history.
+- Commits made by the maintainers' own tooling carry a `Co-authored-by` trailer. That
+  trailer is added automatically to their commits inside their setup and contributors do
+  not need to add anything of the kind.
 
 ## Tests
 
