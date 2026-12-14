@@ -128,6 +128,52 @@ test('psql writes are refused', () => {
   ])
 })
 
+test('a short flag with its value glued is still that flag', () => {
+  // cobra, like getopt, accepts -XPOST and -fkey=value. A classifier that knows
+  // only "-X POST" calls a write a read, which was a real escape: the POST
+  // reached the GitHub handler with the injected token.
+  table('gh', [
+    [['api', '/user', '-XPOST'], false],
+    [['api', '/user', '-Xpatch'], false],
+    [['api', '/user', '-fname=probe', '-XPOST'], false],
+    [['api', 'graphql', '-fquery=query{viewer{login}}'], false],
+    [['api', '/user', '-Ffile=@body.json'], false],
+  ])
+})
+
+test('a flag the api grammar does not know is a write', () => {
+  table('gh', [
+    [['api', '/user', '--foo'], false],
+    [['api', '/user', '-Z'], false],
+  ])
+})
+
+test('the api reads that never carry a body stay reads', () => {
+  table('gh', [
+    [['api', 'user'], true],
+    [['api', 'user', '--jq', '.login'], true],
+    [['api', '/user', '-X', 'GET'], true],
+    [['api', '/user', '--method=GET'], true],
+    [['api', '/user', '-i', '--paginate'], true],
+    [['api', '/user', '-H', 'Accept: application/json'], true],
+  ])
+})
+
+test('a read that redirects itself to a file is a write', () => {
+  table('git', [
+    [['log', '-1', '--output=/proc/self/fd/2'], false],
+    [['diff', '--output', 'patch.diff'], false],
+    [['show', '--output=out.txt'], false],
+    [['log', '--oneline'], true],
+  ])
+})
+
+test('a long flag never answers to a short prefix', () => {
+  // `--jq` must not be read as `-j`, and `-j` is not a known flag either.
+  assert.equal(classifyCommand('gh', ['api', '/user', '--jq', '.x']).read, true)
+  assert.equal(classifyCommand('gh', ['api', '/user', '-j']).read, false)
+})
+
 test('a shell and an interpreter are never reads', () => {
   for (const program of ['ssh', 'node', 'python', 'bash', 'sh']) {
     const result = verdict(program, ['--version'])
