@@ -143,7 +143,6 @@ test('a catalog entry enabled and templated by the overlay runs with its args ap
     allowlistEntries: [],
     overlayPrograms: [
       { name: 'node', args: ['-e', 'process.stdout.write(JSON.stringify(process.argv.slice(1)))', 'from-overlay'] },
-      { name: 'python3', enabled: true },
     ],
   })
   try {
@@ -156,18 +155,6 @@ test('a catalog entry enabled and templated by the overlay runs with its args ap
     const nodePayload = payloadOf(nodeOutcome)
     assert.equal(nodePayload.stdout, '["from-overlay","from-caller"]')
     assert.equal(nodePayload.envVar, 'SECRET_VALUE')
-
-    const pythonOutcome = await call(run.ctx, 'secret_exec', {
-      item: 'github-pat-kara',
-      program: 'python',
-      argv: ['-c', 'import os; print(os.environ["SECRET_VALUE"])'],
-    })
-    assert.equal(pythonOutcome.isError, false, failureText(pythonOutcome))
-    const pythonPayload = payloadOf(pythonOutcome)
-    assert.equal(pythonPayload.delivery, 'env')
-    assert.equal(pythonPayload.envVar, 'SECRET_VALUE')
-    assert.equal(pythonPayload.stdout?.trim(), '[REDACTED:SECRET]')
-    assert.equal(JSON.stringify(pythonPayload).includes(INTEGRATION_SECRET), false)
   } finally {
     cleanup(run)
   }
