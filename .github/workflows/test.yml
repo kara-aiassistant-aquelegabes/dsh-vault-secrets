@@ -8,24 +8,22 @@ on:
 jobs:
   test:
     runs-on: ubuntu-latest
-    strategy:
-      matrix:
-        node: [22, 24]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: ${{ matrix.node }}
-      - name: Install DSH peers without touching the lockfile
-        # The published @deepseek-ai/* packages are split old releases that
-        # disagree with each other; the running harness ships a coherent tree.
-        # Pin the unit tests, then let the integration suite report the rest.
+          node-version: 24
+      - name: Check lockfile has no local links
         run: |
-          npm install --no-save --no-package-lock --legacy-peer-deps \
-            @deepseek-ai/dsh-app-boot @deepseek-ai/dsh-system-prompt \
-            @deepseek-ai/dsh-tools @deepseek-ai/schemastery @deepseek-ai/cordis
-      - name: Unit tests
-        run: node --test test/redactor.test.mjs test/allowlist.test.mjs test/gate.test.mjs test/exec.test.mjs test/errors.test.mjs test/classify.test.mjs test/mode-gate.test.mjs test/bridge-batch.test.mjs test/files.test.mjs test/secret-exec-files.test.mjs
-      - name: Integration tests against the installed DSH tree
-        continue-on-error: true
-        run: node --test test/secret-exec.test.mjs
+          if grep -nE '"link": *true|\.\./\.\.' package-lock.json; then
+            echo 'package-lock.json contains a local link' >&2
+            exit 1
+          fi
+      - name: Install dependencies
+        run: npm ci
+      - name: Test
+        run: npm test
+      - name: Check committed dist is current
+        run: |
+          git diff --exit-code -- dist
+          test -z "$(git status --porcelain -- dist)"

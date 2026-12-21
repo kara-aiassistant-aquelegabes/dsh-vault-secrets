@@ -1,0 +1,125 @@
+{
+  "limits": {
+    "maxOutputBytes": 524288,
+    "maxFileBytes": 4194304,
+    "headChars": 2048,
+    "fileContentBytes": 100000,
+    "filesMapBytes": 65536,
+    "argvElementChars": 8192,
+    "argvElementBytes": 131072,
+    "overlayBytes": 65536
+  },
+  "timeouts": {
+    "defaultMs": 60000,
+    "minMs": 1000,
+    "maxMs": 600000
+  },
+  "baseEnvKeys": ["HOME", "PATH", "LANG", "LC_ALL", "TZ"],
+  "forbiddenBasenames": [
+    "sh",
+    "bash",
+    "dash",
+    "zsh",
+    "env",
+    "xargs",
+    "find",
+    "awk",
+    "sed",
+    "busybox",
+    "curl",
+    "wget",
+    "rclone",
+    "nc",
+    "ncat",
+    "netcat",
+    "socat",
+    "sshpass",
+    "npm",
+    "npx",
+    "pnpm",
+    "yarn",
+    "bun",
+    "corepack"
+  ],
+  "programs": [
+    {
+      "name": "gh",
+      "path": "/root/.local/bin/gh",
+      "fallbacks": ["/usr/bin/gh", "/usr/local/bin/gh"],
+      "delivery": "env",
+      "envVar": "GH_TOKEN",
+      "args": [],
+      "docs": "The GitHub CLI reads GH_TOKEN from the environment on every command.",
+      "enabled": true
+    },
+    {
+      "name": "git",
+      "path": "/usr/bin/git",
+      "fallbacks": ["/usr/local/bin/git"],
+      "delivery": "env",
+      "envVar": "GIT_ASKPASS",
+      "args": [],
+      "docs": "Legacy entry: sets GIT_ASKPASS, which git treats as an executable path, not a token variable. This container authenticates through its own credential helper; see the skill.",
+      "enabled": true
+    },
+    {
+      "name": "ssh",
+      "path": "/usr/bin/ssh",
+      "fallbacks": ["/usr/local/bin/ssh"],
+      "delivery": "file",
+      "args": ["-i", "{{secret}}", "-o", "IdentitiesOnly=yes"],
+      "docs": "The private key goes to a 0600 temp file that disappears after the call; the template passes -i and -o IdentitiesOnly=yes before the caller argv.",
+      "enabled": true
+    },
+    {
+      "name": "psql",
+      "path": "/usr/bin/psql",
+      "fallbacks": ["/usr/local/bin/psql"],
+      "delivery": "env",
+      "envVar": "PGPASSWORD",
+      "args": [],
+      "docs": "psql reads PGPASSWORD from the environment.",
+      "enabled": true
+    },
+    {
+      "name": "node",
+      "path": "/usr/local/bin/node",
+      "fallbacks": ["/usr/bin/node"],
+      "delivery": "env",
+      "envVar": "SECRET_VALUE",
+      "args": [],
+      "docs": "Only for tests and for scripts the caller writes; never for remote fetch.",
+      "enabled": true
+    },
+    {
+      "name": "python3",
+      "path": "/root/.local/python/bin/python3",
+      "fallbacks": ["/usr/local/bin/python3", "/usr/bin/python3"],
+      "delivery": "env",
+      "envVar": "SECRET_VALUE",
+      "args": [],
+      "docs": "Runs a local script the caller wrote; the value arrives as SECRET_VALUE. python is an alias of this entry.",
+      "enabled": false,
+      "aliases": ["python"]
+    },
+    {
+      "name": "wrangler",
+      "path": "/app/data/tools/cloudflare/wrangler",
+      "fallbacks": [],
+      "delivery": "env",
+      "envVar": "SECRET_VALUE",
+      "args": [],
+      "docs": "The wrapper maps SECRET_VALUE to CLOUDFLARE_API_TOKEN and reads context.json for the target zone and account.",
+      "enabled": false
+    },
+    {
+      "name": "openssl",
+      "path": "/usr/bin/openssl",
+      "fallbacks": ["/usr/local/bin/openssl"],
+      "delivery": "file",
+      "args": [],
+      "docs": "The key goes to a 0600 temp file; pass {{secret}} in argv where openssl expects the key path.",
+      "enabled": false
+    }
+  ]
+}

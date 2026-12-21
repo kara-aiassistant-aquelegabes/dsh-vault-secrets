@@ -1,16 +1,21 @@
 {
   "name": "@kara/dsh-vault-secrets",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "Vault injection for DSH: one tool hands a Vaultwarden field to a child process through a closed environment, allowlisted executables and a redacting result, plus the vault-secrets skill and a gate that keeps bitwarden_reveal out of the model's reach.",
   "type": "module",
-  "main": "lib/index.js",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
   "exports": {
-    ".": "./lib/index.js",
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
     "./package.json": "./package.json",
     "./cordis.patch.yml": "./cordis.patch.yml"
   },
   "files": [
-    "lib",
+    "dist",
+    "config.json",
     "skill/SKILL.md",
     "cordis.patch.yml",
     "README.md",
@@ -18,12 +23,24 @@
     "LICENSE"
   ],
   "scripts": {
-    "test": "node --test test/*.test.mjs",
-    "spike": "node scripts/spike.mjs"
+    "build": "tsc -p config/tsconfig.build.json",
+    "typecheck": "tsc -p config/tsconfig.test.json --noEmit",
+    "pretest": "npm run build",
+    "test": "npm run typecheck && node --test test/*.test.ts",
+    "spike": "node scripts/spike.ts"
   },
   "peerDependencies": {
     "@deepseek-ai/dsh-tools": "*",
     "@deepseek-ai/schemastery": "*"
+  },
+  "devDependencies": {
+    "@deepseek-ai/dsh-app-boot": "0.3.0-rc.1",
+    "@deepseek-ai/dsh-skill": "0.3.0-rc.1",
+    "@deepseek-ai/dsh-system-prompt": "0.3.0-rc.1",
+    "@deepseek-ai/dsh-tools": "0.3.0-rc.1",
+    "@deepseek-ai/schemastery": "3.20.0",
+    "@types/node": "24.9.2",
+    "typescript": "5.9.3"
   },
   "keywords": [
     "dsh",
@@ -46,7 +63,7 @@
     "url": "https://github.com/kara-aiassistant-aquelegabes/dsh-vault-secrets/issues"
   },
   "engines": {
-    "node": ">=22"
+    "node": ">=24"
   },
   "dsh": {
     "bundle": {

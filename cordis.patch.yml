@@ -1,9 +1,11 @@
 # The bundle installs one row. `insert` is required: without it the loader
 # answers `patch: entry "vault-secrets" not found` and drops the block.
 #
-# Settings are deliberately not carried here: they live on the Plugins page and
-# in the profile patch, so this file cannot resurrect a stale default. An empty
-# allowlist keeps the built-in list (gh, git, ssh, psql, node).
+# Settings are deliberately not carried here: the profile patch and the plugin
+# configuration carry them, so this file cannot resurrect a stale default. An
+# empty allowlist merges over the built-in catalog in config.json; the agent
+# overlay at $DSH_HOME/vault-secrets/allowlist.json adds or enables entries
+# without a remount.
 - insert:
     - id: vault-secrets
       name: '@kara/dsh-vault-secrets'
