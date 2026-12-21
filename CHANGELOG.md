@@ -1,5 +1,97 @@
 # Changelog
 
+## 0.4.0, 2026-12-21
+
+Program allowlist layers and the TypeScript migration.
+
+- **Layered allowlist: built-in catalog, agent overlay, plugin configuration.**
+  The allowlist used to be one list: empty meant the built-in five, and a
+  non-empty list replaced it whole, so adding one tool meant copying every other
+  entry. It is now a merge by name and field across three layers, lowest first:
+  the built-in `programs` catalog in `config.json`, the agent overlay at
+  `$DSH_HOME/vault-secrets/allowlist.json`, and the plugin `allowlist` in the
+  profile patch. A layer changes only the fields it sets; a catalog entry can be
+  enabled with `{ "name": "python3", "enabled": true }`. A later layer that sets
+  `path` clears inherited `fallbacks` unless it sets them too.
+- **New settings `catalog`, `allowlistOverlay` and `allowlistFile`.** `catalog`
+  (default `true`) off is closed mode: only the plugin `allowlist` entries apply
+  and both the catalog and the overlay are ignored. `allowlistOverlay` (default
+  `true`) turns the overlay off while keeping the catalog. `allowlistFile`
+  overrides the overlay path; a relative path is reported as an overlay problem.
+- **The overlay is read on every call, without a restart.** Its shape is
+  `{ "programs": [ ... ] }`; a broken file or invalid entry reports its problem
+  without breaking the other programs. The file is capped at 64 KiB
+  (`overlayBytes`).
+- **Catalog entries for this container, with fallbacks and aliases.** `gh`
+  (`/root/.local/bin/gh`, with `/usr/bin/gh` and `/usr/local/bin/gh`), `git`,
+  `ssh`, `psql` and `node` are enabled; `python3` (alias `python`), `wrangler`
+  and `openssl` are defined and disabled, and the container's overlay enables
+  them. `wrangler` is the `/app/data/tools/cloudflare/wrangler` wrapper, which
+  maps `SECRET_VALUE` to `CLOUDFLARE_API_TOKEN` and reads `context.json`;
+  `openssl` uses file delivery so `{{secret}}` in argv is the key path. Entries
+  gain optional `fallbacks` and `aliases`.
+- **Path resolution tries `[path, ...fallbacks]`.** The first candidate that
+  exists, is a regular executable and whose `realpath` equals the candidate is
+  used. A symlink is still refused, so the catalog names real paths rather than
+  `PATH` symlinks. An installed binary outside the catalog's candidates is
+  refused as not usable instead of spawned.
+- **The entry `args` template is applied for the first time.** It was validated
+  and stored, then dropped before `spawn`: `ssh` was documented to receive
+  `-i <key>` and never did. The tool now runs `[real, ...entry.args,
+  ...callerArgv]`, and for `file` delivery replaces `{{secret}}` across the
+  template and the caller's argv. `{{secret}}` in `args` is legal only for
+  `file` delivery; `env` and `stdin` entries cannot put it there.
+- **Refusals say what to do next.** A disabled catalog entry names the overlay
+  path and the minimal JSON to enable it; an unknown program lists the allowed
+  names, mentions `exec.allowlist` and the overlay path and shows a new entry's
+  shape; a forbidden binary says it stays forbidden even in the overlay; an
+  invalid entry names its own problem.
+- **Forbidden basenames move to `config.json` and are restated.** Shells
+  (`sh`, `bash`, `dash`, `zsh`), trampolines (`env`, `xargs`, `find`, `awk`,
+  `sed`, `busybox`), network transfer (`curl`, `wget`, `rclone`, `nc`, `ncat`,
+  `netcat`, `socat`, `sshpass`) and package managers (`npm`, `npx`, `pnpm`,
+  `yarn`, `bun`, `corepack`) are refused even when the overlay names them.
+  `python`, `python3` and `perl` were removed from the hard denylist: a runtime
+  is now allowed only through an explicit entry, with `node` enabled and
+  `python3` disabled in the catalog.
+- **`python3` is never a read in a restricted session.** The classifier
+  recognises only `gh`, `git` and `psql`; `ssh`, `node` and now `python3` are
+  writes, and any other program (`wrangler`, `openssl`, a custom entry) fails
+  closed. A classified read still runs in a narrower session.
+- **TypeScript sources, committed `dist/`, Node 24.** `lib/*.js` becomes
+  `src/*.ts`; `tsc -p config/tsconfig.build.json` emits `dist/`, which is
+  committed because a GitHub tag install runs no build scripts. Tests move to
+  `test/*.ts` and run on Node 24 type stripping against `dist/`. The 400-line
+  ceiling split `files` into modules, `secret-exec` into `secret-exec.ts`,
+  `secret-exec-args.ts` and `sandbox-gate.ts`, and the allowlist into
+  `src/programs/` with `src/allowlist.ts` as the facade. `config/` holds the
+  base, build and test tsconfigs; there is no `any` in `src/` or `test/`.
+- **`config.json` holds the immutable values, with one validated loader.**
+  `limits` (output, file, argv, head and overlay ceilings), `timeouts`,
+  `baseEnvKeys`, `forbiddenBasenames` and the `programs` catalog live there.
+  `src/config-loader.ts` validates and freezes them and exports `tunables`;
+  `src/config.ts` stays the user-managed Schemastery `Config` schema and takes
+  its defaults from `tunables`. No other source file reads `config.json`.
+- **Host-only plugin, no browser client.** The package declares no `dsh.client`
+  and no `./client` export, so there is no Plugins settings page; the README
+  points to the profile patch and the overlay instead of claiming one. No client
+  scaffold was added.
+- **Package and CI changes.** Version 0.4.0, `type: "module"`, `main`
+  `dist/index.js`, `types` `dist/index.d.ts`, `exports` with `types` before
+  `default`, `files` including `dist`, `config.json`, `skill/SKILL.md`,
+  `cordis.patch.yml`, `README.md`, `CHANGELOG.md` and `LICENSE`; `engines.node`
+  `>=24`; `build`, `typecheck`, `pretest`, `test` and `spike` scripts; exact dev
+  dependency pins and `package-lock.json`. CI runs Node 24, checks the lockfile
+  for local links, runs `npm test`, and fails when `dist/` is stale or has
+  untracked output.
+- **Documentation.** README and `vault-secrets` skill document the three layers,
+  the new settings, the `python3`, `wrangler` and `openssl` recipes, the
+  corrected `ssh` recipe, runtime-entry limits, and how an agent adds a program
+  to the overlay. The legacy `git` entry's `GIT_ASKPASS` behavior is stated
+  plainly: it is not a token-delivery recipe, and this container's Git uses
+  `/root/.local/bin/git-askpass.sh`. A root `AGENTS.md` and generated folder
+  indexes describe the build, checks and folders.
+
 ## 0.3.0, 2026-12-14
 
 Three filesystem doors, and every one of them is a write for the mode gate.
