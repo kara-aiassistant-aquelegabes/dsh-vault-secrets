@@ -1,6 +1,6 @@
 ---
 name: vault-secrets
-description: Use whenever a credential from the user's vault (Vaultwarden/Bitwarden) is needed by a command: GitHub token, git remote password, private key, database password. Runs the command through the secret_exec tool so the value never reaches the conversation and never lands in argv or the session log, flags rotation when the vault item asks for it, and adds a needed program to the allowlist overlay.
+description: "Use whenever a credential from the user's vault (Vaultwarden/Bitwarden) is needed by a command: GitHub token, git remote password, private key, database password. Runs the command through the secret_exec tool so the value never reaches the conversation and never lands in argv or the session log, flags rotation when the vault item asks for it, and adds a needed program to the allowlist overlay."
 whenToUse: The user says "use my token", "use the password from the vault", "log in with the credential", names a vault item, or asks a command to run against an API that needs a secret. Also when a rotation warning appears or the user asks which credentials are stale, or when secret_exec refuses a program as missing or disabled and the task needs it.
 ---
 

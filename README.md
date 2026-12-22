@@ -73,7 +73,7 @@ Three guarantees worth naming:
 
    ```bash
    cd ~/.dsh/profiles/web
-   pnpm add github:<your-github-user>/dsh-vault-secrets#v0.4.0
+   pnpm add github:<your-github-user>/dsh-vault-secrets#v0.4.1
    ```
 
 3. Declare it in the profile so the loader mounts it. In
@@ -100,7 +100,7 @@ Three guarantees worth naming:
    ```
 
    The first line shows the process and its start time; the second prints
-   `"version": "0.4.0",` when v0.4.0 is the installed copy.
+   `"version": "0.4.1",` when v0.4.1 is the installed copy.
 
 ## Configure the allowlist
 
