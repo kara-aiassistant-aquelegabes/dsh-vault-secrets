@@ -148,3 +148,12 @@
 | `installRevealWithholding` | 102-116 | `ctx: PluginContext` | Register the post-execute listener. |
 | `revealOnce` | 131-224 | `options: RevealOnceOptions` | Read one field through `bitwarden_reveal` and return the value to the caller. |
 <!-- agents-index:end -->
+
+<!-- folder-indexes:begin -->
+## Folder indexes
+
+- [src/classify/AGENTS.md](classify/AGENTS.md)
+- [src/files/AGENTS.md](files/AGENTS.md)
+- [src/programs/AGENTS.md](programs/AGENTS.md)
+- [src/tools/AGENTS.md](tools/AGENTS.md)
+<!-- folder-indexes:end -->

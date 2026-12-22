@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.4.1, 2026-12-22
+
+- **The bundled skill frontmatter is valid YAML.** The `description` value in
+  `skill/SKILL.md` had an unquoted colon followed by a space, which js-yaml and
+  the yaml package reject with a mapping error. The scalar is now quoted, and
+  `test/provider.test.ts` parses the frontmatter with the `yaml` package so a
+  future edit cannot ship invalid YAML again.
+
 ## 0.4.0, 2026-12-21
 
 Program allowlist layers and the TypeScript migration.

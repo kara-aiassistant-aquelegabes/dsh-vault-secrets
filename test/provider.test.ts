@@ -4,10 +4,11 @@
  */
 
 import assert from 'node:assert/strict'
-import { mkdtempSync, writeFileSync, rmSync } from 'node:fs'
+import { mkdtempSync, readFileSync, writeFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test from 'node:test'
+import { parse as parseYaml } from 'yaml'
 import { PROVIDER_NAME, createSkillProvider, parseFrontmatter, pathOf, readSkillFile } from '../dist/provider.js'
 
 const SKILL = new URL('../skill/SKILL.md', import.meta.url)
@@ -18,6 +19,18 @@ test('the bundled skill file has a valid frontmatter', () => {
   assert.equal(skill.name, 'vault-secrets')
   assert.ok(skill.description.length > 40)
   assert.ok(skill.content.length > 1000)
+})
+
+test('the bundled skill frontmatter is valid YAML', () => {
+  const raw = readFileSync(SKILL, 'utf8')
+  const match = /^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/.exec(raw)
+  assert.ok(match, 'the file starts with a frontmatter block')
+  const parsed: unknown = parseYaml(match[1] ?? '')
+  assert.ok(parsed !== null && typeof parsed === 'object' && !Array.isArray(parsed))
+  const frontmatter = parsed as Record<string, unknown>
+  assert.equal(frontmatter.name, 'vault-secrets')
+  assert.equal(typeof frontmatter.description, 'string')
+  assert.equal(typeof frontmatter.whenToUse, 'string')
 })
 
 test('the provider returns a string path, not a URL object', async () => {

@@ -55,12 +55,14 @@ output redacted, an embedded `vault-secrets` skill, and a reveal gate that keeps
   `main`, annotated tag `v<version>`, GitHub Release from `CHANGELOG.md`, then
   update the profile pin and reinstall.
 
+<!-- folder-indexes:begin -->
 ## Folder indexes
 
-- [src/AGENTS.md](src/AGENTS.md)
-- [src/programs/AGENTS.md](src/programs/AGENTS.md)
-- [src/classify/AGENTS.md](src/classify/AGENTS.md)
-- [src/tools/AGENTS.md](src/tools/AGENTS.md)
-- [src/files/AGENTS.md](src/files/AGENTS.md)
-- [test/AGENTS.md](test/AGENTS.md)
 - [scripts/AGENTS.md](scripts/AGENTS.md)
+- [src/AGENTS.md](src/AGENTS.md)
+- [src/classify/AGENTS.md](src/classify/AGENTS.md)
+- [src/files/AGENTS.md](src/files/AGENTS.md)
+- [src/programs/AGENTS.md](src/programs/AGENTS.md)
+- [src/tools/AGENTS.md](src/tools/AGENTS.md)
+- [test/AGENTS.md](test/AGENTS.md)
+<!-- folder-indexes:end -->
